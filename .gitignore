@@ -1,0 +1,16 @@
+added_value_results/
+exp_Main_noPA/
+exp_Main_PA/
+importance_results/
+km_results/
+landscape_results/
+reallocation_results/
+retrain_results/
+typical_person_results/
+*.txt
+*.csv
+*.npy
+
+__pycache__/
+*.pyc
+.DS_Store
