@@ -10,15 +10,14 @@ three questions:
 3. **How does predicted risk change when people spend their day differently?** (reallocating minutes
    between sitting, light activity and MVPA)
 
-This README explains how to rerun **everything from scratch**, in order. No programming is needed beyond
-typing the commands below in a terminal.
+This README explains how to rerun **everything from scratch**, in order.
 
 ---
 
-## 0. Before you start
+## Before you start
 
-### 0.1 Python environment
-Use a Python 3.11 environment with these packages (in our setup: the conda environment `survival`):
+### Python environment
+Use a Python 3.11 environment with the following packages:
 
 ```
 conda create -n survival python=3.11
@@ -26,40 +25,13 @@ conda activate survival
 pip install numpy pandas scipy scikit-learn scikit-survival joblib matplotlib seaborn tqdm
 ```
 
-Every time you open a new terminal, first activate the environment: `conda activate survival`.
-
-### 0.2 Always run from this folder
-All scripts use paths relative to this folder. In the terminal, go to the folder first, e.g.:
-
-```
-cd path/to/this/folder
-```
-
-### 0.3 The data file
-All scripts read the long-format imputed dataset (5 imputations stacked, column `imputation` = 1–5):
-
-```
-P:/H1_Scapis/Data/Imputed datasets/imputed_datasets_long_final.csv
-```
-
-All scripts use this P: path by default. If the data is somewhere else (e.g. a local copy), give the
-path with `--data "<path>"`; the commands below always show it explicitly. (Exception: `main.py` has the
-path written inside the file and has no `--data` option; see step 1.)
-
-The individual-level data must stay on approved systems. Nothing here copies data anywhere else.
-
-### 0.4 Starting from scratch: move old results away first
-Most scripts **reuse results that already exist** (so that an interrupted run can continue where it
-stopped). To redo everything, first move these folders into an archive folder (e.g. `old_results/`),
-otherwise the old results are simply reloaded:
-
-```
-exp_Main_PA/   exp_Main_noPA/   added_value_results/   retrain_results/   importance_results/
-km_results/    reallocation_results/   landscape_results/   typical_person_results/
-```
-
-### 0.5 Rough run times
-One forest (300 trees) takes about 2 minutes on a laptop. Long steps are marked below. Long scripts save
+### Settings
+- OBS: Always run everything from this folder. 
+All scripts use paths relative to this folder.
+- All scripts read the long-format imputed dataset (5 imputations stacked, column `imputation` = 1–5):
+- Most scripts **reuse results that already exist** (so that an interrupted run can continue where it
+stopped). To redo everything, first move these folders, if any exist, into another archive folder,otherwise the old results are simply reloaded (list of folders to move: exp_Main_PA/,   exp_Main_noPA/,   added_value_results/,   retrain_results/,   importance_results/, km_results/,    reallocation_results/,   landscape_results/,   typical_person_results/). 
+- OBS: One forest (300 trees) takes about 2 minutes on a laptop. Long scripts save
 their progress as they go: if one stops (e.g. the computer goes to sleep), run the **same command** again
 and it continues.
 
@@ -72,34 +44,15 @@ test-fold C-index and the permutation importance of every variable, and saves ev
 `exp_<name>/`.
 
 It trains **one** model type per run; which one is set **inside the file** (lines near the top):
+to run the model without PA, set  `EXP_NAME = "Main_noPA"`  and **remove** `'lipa_z', 'sed_z', 'mvpa_z'` from the list of variables. To run the model WITH PA, set `EXP_NAME = "Main_PA"` and add/keep `'lipa_z', 'sed_z', 'mvpa_z'` in the list of variables. Everything else stays the same. If the data is not at the P: path, also change the `pd.read_csv(...)`
+line to the correct path. 
 
-| Run | Line `EXP_NAME = ...` | Line `df.drop(columns=[...])` |
-|---|---|---|
-| **a) without PA** (as the file is now) | `EXP_NAME = "Main_noPA"` | keep `'lipa_z', 'sed_z', 'mvpa_z'` in the list |
-| **b) with PA** | `EXP_NAME = "Main_PA"` | **remove** `'lipa_z', 'sed_z', 'mvpa_z'` from the list |
-
-Everything else stays the same. If the data is not at the P: path, also change the `pd.read_csv(...)`
-line to the correct path.
-
+How to run:
 ```
-python main.py        # run a): without PA
+python main.py       
 ```
+This will run the model according to the settings, and also create cross validation folds. Before running the model again with different settings, make sure you **copy the cross-validation folds** from the first run, so that both models are guaranteed to use exactly the same split of participants into folds. `main.py` reads `cv_indices.json` from the folder of the model it is training if the file exists, and otherwise creates new folds.
 
-Before run b), **copy the cross-validation folds** from run a), so that both models are guaranteed to use
-exactly the same split of participants into folds. `main.py` reads `cv_indices.json` from the folder of the
-model it is training if the file exists, and otherwise creates new folds:
-
-```
-mkdir exp_Main_PA
-cp exp_Main_noPA/cv_indices.json exp_Main_PA/      # Windows: copy exp_Main_noPA\cv_indices.json exp_Main_PA\
-```
-
-Then edit the two lines as in the table, save, and:
-
-```
-python main.py        # run b): with PA
-# (afterwards you can change the two lines back)
-```
 
 Time: several hours per run (25 forests plus permutation importance). The run can be restarted: finished
 models and importances are reused.
@@ -136,7 +89,7 @@ differs from the training run.
 
 ---
 
-## 3. Part 1b — Permutation test for the added value (`retrain_tests.py`)  ⏱ long
+## 3. Part 1b — Permutation test for the added value (`retrain_tests.py`)
 
 Trains forests in which the PA columns are shuffled between participants (so they carry no information)
 and compares their gain with the real PA gain. Done on imputation 1.
@@ -180,7 +133,7 @@ python km_by_mvpa.py --data "P:/H1_Scapis/Data/Imputed datasets/imputed_datasets
 Seconds. Output in `km_results/`: Kaplan–Meier curves by fifths of MVPA minutes/day, and a table with
 observed 5- and 8-year incidence per fifth.
 
-### 5.2 Reallocation curves — `reallocation_curves.py`  ⏱ ~1 hour
+### 5.2 Reallocation curves — `reallocation_curves.py` 
 Moves 10–30 min/day between sitting, light activity and MVPA for every participant and averages the
 change in predicted 8-year risk; also by sex, age group, PRS, baseline risk and current MVPA level.
 
@@ -195,7 +148,7 @@ Output in `reallocation_results/`: `reallocation_curves.png/.csv` (everyone) and
 `reallocation_by_<sex|age|prs|baseline_risk|mvpa_level>.png/.csv`. Shaded bands are 95% CIs from the
 variation between folds and imputations.
 
-### 5.3 Activity landscape — `composition_landscape.py`  ⏱ ~30 minutes
+### 5.3 Activity landscape — `composition_landscape.py` 
 Mean predicted 8-year risk for every combination of sedentary % and MVPA % of wear time (light activity =
 the rest). Combinations that fewer than 20 participants have are greyed out.
 
@@ -238,5 +191,4 @@ men, one for women, and a summary table with minutes/day and predicted 5- and 8-
   `validDays` and stop with an error if the relationship does not hold.
 - **Follow-up**: time is counted from the baseline examination; everyone in the data has at least 2 years
   of follow-up and no events occur before ~day 810 (events in the first 2 years appear to be excluded).
-- **Interpretation**: all step-5 results are model predictions from observational data, not effects of an
-  intervention.
+
